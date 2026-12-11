@@ -3,1066 +3,129 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>B站UP主数据看板</title>
+<title>B站UP主数据看板 · 全量数据库版</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
-* { margin:0; padding:0; box-sizing:border-box; }
-body {
-    font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", "Segoe UI", sans-serif;
-    background: #f5f6fa; color: #2d3436; min-height: 100vh;
-}
-.header {
-    background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%);
-    padding: 18px 28px; color: white;
-    display: flex; align-items: center; justify-content: space-between;
-    box-shadow: 0 2px 12px rgba(108,92,231,0.3);
-    flex-wrap: wrap; gap: 10px;
-}
-.header h1 { font-size: 22px; font-weight: 700; }
-.header .stats { display: flex; gap: 20px; flex-wrap: wrap; }
-.header .stat-item { text-align: center; background: rgba(255,255,255,0.15); padding: 8px 16px; border-radius: 10px; }
-.header .stat-value { font-size: 20px; font-weight: 700; }
-.header .stat-label { font-size: 11px; opacity: 0.85; margin-top: 2px; }
-.auto-refresh { font-size: 11px; opacity: 0.8; margin-top: 4px; }
-.container { max-width: 1600px; margin: 0 auto; padding: 16px; }
-.filter-panel {
-    background: white; border-radius: 12px; padding: 18px 20px;
-    margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-}
-.filter-panel h3 { font-size: 13px; color: #636e72; margin-bottom: 10px; font-weight: 600; }
-.filter-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
-    gap: 10px;
-}
-.filter-group { }
-.filter-group label {
-    display: block; font-size: 11px; color: #888; margin-bottom: 3px; font-weight: 500;
-}
-.filter-group input, .filter-group select {
-    width: 100%; padding: 6px 10px; border: 1px solid #ddd; border-radius: 6px;
-    background: #fafafa; font-size: 12px; color: #333;
-}
-.filter-group input:focus, .filter-group select:focus {
-    border-color: #6c5ce7; outline: none; background: #fff;
-    box-shadow: 0 0 0 3px rgba(108,92,231,0.1);
-}
-.range-group {
-    display: flex; gap: 6px; align-items: center;
-}
-.range-group input { width: calc(50% - 10px); }
-.range-group span { font-size: 11px; color: #999; flex-shrink: 0; }
-.filter-actions {
-    grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap;
-}
-.btn {
-    padding: 7px 18px; border: none; border-radius: 6px; font-size: 12px;
-    cursor: pointer; font-weight: 600; transition: all 0.15s;
-}
-.btn-primary { background: #6c5ce7; color: white; }
-.btn-primary:hover { background: #5b4cdb; }
-.btn-secondary { background: #dfe6e9; color: #636e72; }
-.btn-secondary:hover { background: #b2bec3; color: white; }
-.btn-outline { background: white; color: #6c5ce7; border: 1px solid #6c5ce7; }
-.btn-outline:hover { background: #f0edff; }
-.preset-tags {
-    grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px;
-}
-.preset-tag {
-    padding: 3px 10px; border-radius: 12px; font-size: 11px;
-    background: #f0edff; color: #6c5ce7; cursor: pointer;
-    border: 1px solid transparent; transition: all 0.15s;
-}
-.preset-tag:hover { background: #6c5ce7; color: white; }
-.preset-tag.active { background: #6c5ce7; color: white; }
-.table-container {
-    background: white; border-radius: 12px; overflow: hidden;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-}
-.table-header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 14px 18px; border-bottom: 1px solid #eee;
-    flex-wrap: wrap; gap: 8px;
-}
-.table-header h3 { font-size: 13px; color: #333; }
-.result-info { font-size: 11px; color: #999; }
-.table-wrapper { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; }
-th {
-    padding: 10px 12px; text-align: left; font-size: 11px;
-    color: #888; font-weight: 600; background: #f8f9fa;
-    cursor: pointer; user-select: none; white-space: nowrap;
-    border-bottom: 2px solid #e9ecef;
-}
-th:hover { color: #6c5ce7; }
-th .sort-icon { margin-left: 3px; font-size: 10px; }
-td {
-    padding: 8px 12px; font-size: 12px; border-bottom: 1px solid #f1f3f4;
-    white-space: nowrap;
-}
-tr:hover td { background: #f8f6ff; }
-tr:nth-child(even) td { background: #fafbfc; }
-tr:nth-child(even):hover td { background: #f8f6ff; }
-.gain-positive { color: #e74c3c; font-weight: 600; }
-.gain-negative { color: #27ae60; font-weight: 600; }
-.gain-zero { color: #999; }
-.name-link { color: #6c5ce7; text-decoration: none; font-weight: 500; cursor: pointer; }
-.name-link:hover { text-decoration: underline; }
-.follower-num { font-variant-numeric: tabular-nums; }
-.badge {
-    display: inline-block; padding: 1px 6px; border-radius: 8px;
-    font-size: 10px; font-weight: 600;
-}
-.badge-live { background: #ffeaa7; color: #d68910; }
-.badge-new { background: #dfe6e9; color: #636e72; }
-.tooltip-cell { position: relative; cursor: help; }
-.tooltip-cell:hover .tooltip-text { display: block; }
-.tooltip-text {
-    display: none; position: absolute; bottom: 100%; left: 50%;
-    transform: translateX(-50%); background: #333; color: white;
-    padding: 4px 8px; border-radius: 4px; font-size: 10px;
-    white-space: nowrap; z-index: 10;
-}
-.pagination {
-    display: flex; justify-content: center; align-items: center;
-    gap: 6px; padding: 14px; border-top: 1px solid #f1f3f4; flex-wrap: wrap;
-}
-.pagination button {
-    padding: 5px 12px; border: 1px solid #ddd; border-radius: 4px;
-    background: white; color: #555; cursor: pointer; font-size: 11px;
-}
-.pagination button:hover { background: #6c5ce7; color: white; border-color: #6c5ce7; }
-.pagination button:disabled { opacity: 0.35; cursor: not-allowed; }
-.pagination .current { font-size: 12px; color: #6c5ce7; font-weight: 600; padding: 0 8px; }
-.modal-overlay {
-    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-    background: rgba(0,0,0,0.5); z-index: 100;
-    justify-content: center; align-items: center;
-}
-.modal-overlay.active { display: flex; }
-.modal {
-    background: white; border-radius: 16px; padding: 24px;
-    max-width: 800px; width: 92%; max-height: 85vh; overflow-y: auto;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.15);
-}
-.modal h2 { font-size: 18px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
-.modal .close-btn {
-    float: right; background: none; border: none; color: #999; font-size: 24px;
-    cursor: pointer; line-height: 1;
-}
-.modal .close-btn:hover { color: #333; }
-.modal .up-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
-.modal .up-stats .stat-card {
-    background: #f8f9fa; padding: 12px; border-radius: 8px; text-align: center;
-}
-.modal .up-stats .stat-value { font-size: 20px; font-weight: 700; color: #6c5ce7; }
-.modal .up-stats .stat-label { font-size: 10px; color: #888; margin-top: 2px; }
-.chart-container { height: 320px; position: relative; }
-.loading-screen {
-    text-align: center; padding: 100px 20px;
-    color: #999; font-size: 16px;
-}
-.loading-screen .spinner {
-    display: inline-block; width: 40px; height: 40px;
-    border: 3px solid #e0e0e0; border-top-color: #6c5ce7;
-    border-radius: 50%; animation: spin 0.8s linear infinite;
-    margin-bottom: 12px;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-.empty-state { text-align: center; padding: 60px; color: #bbb; }
-.empty-state .icon { font-size: 40px; margin-bottom: 8px; }
-@media (max-width: 768px) {
-    .filter-grid { grid-template-columns: repeat(2, 1fr); }
-    .header .stats { gap: 8px; }
-    .header .stat-item { padding: 4px 10px; }
-    .header .stat-value { font-size: 16px; }
-    .modal .up-stats { grid-template-columns: repeat(2, 1fr); }
-}
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"Microsoft YaHei","Segoe UI",sans-serif;background:#f5f6fa;color:#2d3436;min-height:100vh}.header{background:linear-gradient(135deg,#6c5ce7,#a29bfe);padding:18px 28px;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 2px 12px rgba(108,92,231,.3)}.header h1{font-size:22px}.header .sub{font-size:12px;opacity:.85;margin-top:4px}.stats{display:flex;gap:10px;flex-wrap:wrap}.stat-item{text-align:center;background:rgba(255,255,255,.15);padding:8px 14px;border-radius:10px;min-width:92px}.stat-value{font-size:20px;font-weight:700}.stat-label{font-size:11px;opacity:.85;margin-top:2px}.container{max-width:1600px;margin:auto;padding:16px}.panel{background:#fff;border-radius:12px;padding:16px 18px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}.filters label{display:block;font-size:11px;color:#888;margin-bottom:4px}.filters input,.filters select{width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:7px;background:#fafafa;font-size:13px;color:#333}.filters input:focus,.filters select:focus{border-color:#6c5ce7;outline:none;background:#fff}.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{padding:8px 16px;border:0;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer}.btn-primary{background:#6c5ce7;color:#fff}.btn-secondary{background:#dfe6e9;color:#636e72}.btn-outline{background:#fff;color:#6c5ce7;border:1px solid #6c5ce7}.table-container{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06)}.table-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #eee}.table-header h3{font-size:15px}.result-info{font-size:12px;color:#888}.table-wrapper{overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px}th{background:#faf9ff;color:#636e72;font-weight:600;text-align:left;padding:11px 10px;white-space:nowrap;border-bottom:1px solid #eee}td{padding:10px;border-bottom:1px solid #f1f2f6;white-space:nowrap}tbody tr:nth-child(even){background:#f8faff}tbody tr:hover{background:#f0edff}.up-name{color:#6c5ce7;text-decoration:none;font-weight:600}.up-name:hover{text-decoration:underline}.muted{color:#aaa}.gain-positive{color:#e17055;font-weight:600}.gain-negative{color:#00a86b;font-weight:600}.gain-zero{color:#999}.badge{display:inline-block;font-size:10px;padding:1px 5px;border-radius:4px;background:#eee;color:#777;margin-left:4px}.badge-live{background:#ffeaa7;color:#9c6b00}.badge-db{background:#e8e3ff;color:#6c5ce7}.pagination{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;padding:14px}.pagination button{padding:6px 11px;border:1px solid #ddd;background:#fff;border-radius:6px;cursor:pointer;font-size:12px}.pagination button:disabled{opacity:.4;cursor:default}.pagination input{width:75px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center}.empty{text-align:center;padding:50px;color:#999}.loading-screen{position:fixed;inset:0;background:rgba(245,246,250,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:20;color:#636e72}.spinner{width:38px;height:38px;border:4px solid #ddd;border-top-color:#6c5ce7;border-radius:50%;animation:spin .8s linear infinite;margin-bottom:14px}@keyframes spin{to{transform:rotate(360deg)}}.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;align-items:center;justify-content:center;padding:20px}.modal-overlay.active{display:flex}.modal{background:#fff;border-radius:14px;padding:24px;width:min(850px,96vw);max-height:92vh;overflow:auto;position:relative}.close-btn{position:absolute;right:14px;top:10px;border:0;background:none;font-size:28px;color:#999;cursor:pointer}.modal h2{font-size:20px;margin-bottom:16px;padding-right:35px}.modal h2 a{color:#6c5ce7;text-decoration:none}.up-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:9px;margin-bottom:18px}.up-stats .stat-card{background:#f8f7ff;border-radius:9px;padding:11px;text-align:center}.up-stats .stat-value{font-size:18px;font-weight:700;color:#5f4cdd}.up-stats .stat-label{font-size:11px;color:#888;margin-top:3px}.chart-container{height:340px;position:relative}.error-box{background:#fff1f0;border:1px solid #ffccc7;color:#cf1322;padding:12px 14px;border-radius:8px;margin-bottom:12px;font-size:13px}.footnote{font-size:11px;color:#999;margin-top:10px;line-height:1.6}@media(max-width:700px){.header{padding:15px}.container{padding:10px}.stat-item{min-width:78px;padding:7px 9px}.stat-value{font-size:17px}.table-header{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
 <body>
-
 <div class="header">
-    <div>
-        <h1>📊 B站UP主数据看板 <span style="font-size:11px;opacity:0.7;">Cloud</span></h1>
-        <div class="auto-refresh" id="dataTime">数据加载中...</div>
-    </div>
-    <div class="stats" id="headerStats">
-        <div class="stat-item">
-            <div class="stat-value" id="statPersonal">-</div>
-            <div class="stat-label">个人UP主</div>
-        </div>
-        <div class="stat-item" style="background:rgba(255,255,255,0.25);">
-            <div class="stat-value" id="statNew">-</div>
-            <div class="stat-label">🆕 今日新增</div>
-        </div>
-        <div class="stat-item">
-            <div class="stat-value" id="statGuard">-</div>
-            <div class="stat-label">有舰队</div>
-        </div>
-        <div class="stat-item">
-            <div class="stat-value" id="statLive">-</div>
-            <div class="stat-label">有直播</div>
-        </div>
-        <div class="stat-item">
-            <div class="stat-value" id="statHistory">-</div>
-            <div class="stat-label">有历史</div>
-        </div>
-    </div>
+  <div><h1>B站UP主数据看板</h1><div class="sub">全量数据库分页 · 不再下载整包数据 · <span id="dataTime">连接中</span></div></div>
+  <div class="stats">
+    <div class="stat-item"><div class="stat-value" id="statTotal">—</div><div class="stat-label">个人UP主</div></div>
+    <div class="stat-item"><div class="stat-value" id="statFans">—</div><div class="stat-label">已有粉丝统计</div></div>
+    <div class="stat-item"><div class="stat-value" id="statDashboard">—</div><div class="stat-label">原面板UP</div></div>
+    <div class="stat-item"><div class="stat-value" id="statLatest">—</div><div class="stat-label">粉丝最新日期</div></div>
+  </div>
 </div>
-
-<div class="container" id="appContainer" style="display:none;">
-    <!-- 过滤面板 -->
-    <div class="filter-panel">
-        <h3>🔍 组合筛选</h3>
-        <div class="filter-grid">
-            <div class="filter-group" style="grid-column: span 2;">
-                <label>📅 涨粉时间跨度（可输入任意天数）</label>
-                <input type="number" id="fltDaysSpan" value="7" min="1" max="365" placeholder="输入天数" oninput="clearDaysActive()">
-                <div class="days-quick" style="display:flex; gap:5px; flex-wrap:wrap; margin-top:5px;">
-                    <span class="preset-tag" onclick="setDays(1, event)">昨天</span>
-                    <span class="preset-tag" onclick="setDays(2, event)">2天</span>
-                    <span class="preset-tag" onclick="setDays(3, event)">3天</span>
-                    <span class="preset-tag" onclick="setDays(7, event)">7天</span>
-                    <span class="preset-tag" onclick="setDays(15, event)">15天</span>
-                    <span class="preset-tag" onclick="setDays(30, event)">30天</span>
-                </div>
-            </div>
-            <div class="filter-group" style="grid-column: span 2;">
-                <label>🗓️ 基准日期（每天显示不同数据）</label>
-                <div class="range-group">
-                    <input type="date" id="fltBaseDate" style="flex:1;" onchange="onBaseDateChange()">
-                    <select id="fltDateMode" style="flex:1;" onchange="onDateModeChange()">
-                        <option value="relative">📈 相对涨粉：从基准日到今天</option>
-                        <option value="snapshot">📅 历史当日：只看基准日当天</option>
-                    </select>
-                </div>
-                <div style="font-size:11px;color:#888;margin-top:4px;">
-                    选择任意历史日期，榜单会按那天的数据重新计算；留空则默认最新数据
-                </div>
-            </div>
-            <div class="filter-group">
-                <label>📈 涨粉数量范围</label>
-                <div class="range-group">
-                    <input type="number" id="fltMinChange" placeholder="最低" step="1">
-                    <span>~</span>
-                    <input type="number" id="fltMaxChange" placeholder="最高" step="1">
-                </div>
-            </div>
-            <div class="filter-group">
-                <label>👥 当前粉丝范围</label>
-                <div class="range-group">
-                    <input type="number" id="fltMinFans" placeholder="最低">
-                    <span>~</span>
-                    <input type="number" id="fltMaxFans" placeholder="最高">
-                </div>
-            </div>
-            <div class="filter-group">
-                <label>🚢 舰长数量范围</label>
-                <div class="range-group">
-                    <input type="number" id="fltMinCaptain" placeholder="最低">
-                    <span>~</span>
-                    <input type="number" id="fltMaxCaptain" placeholder="最高">
-                </div>
-            </div>
-            <div class="filter-group">
-                <label>⭐ 提督数量范围</label>
-                <div class="range-group">
-                    <input type="number" id="fltMinCommander" placeholder="最低">
-                    <span>~</span>
-                    <input type="number" id="fltMaxCommander" placeholder="最高">
-                </div>
-            </div>
-            <div class="filter-group">
-                <label>👑 总督数量范围</label>
-                <div class="range-group">
-                    <input type="number" id="fltMinGovernor" placeholder="最低">
-                    <span>~</span>
-                    <input type="number" id="fltMaxGovernor" placeholder="最高">
-                </div>
-            </div>
-            <div class="filter-group">
-                <label>🎯 舰队总数范围</label>
-                <div class="range-group">
-                    <input type="number" id="fltMinGuardTotal" placeholder="最低">
-                    <span>~</span>
-                    <input type="number" id="fltMaxGuardTotal" placeholder="最高">
-                </div>
-            </div>
-            <div class="filter-group">
-                <label>📺 直播间</label>
-                <select id="fltHasLive">
-                    <option value="">全部</option>
-                    <option value="yes">有直播间</option>
-                </select>
-            </div>
-            <div class="filter-group">
-                <label>🔎 搜索UP主</label>
-                <input type="text" id="fltSearch" placeholder="输入名称/UID...">
-            </div>
-            <div class="filter-actions">
-                <button class="btn btn-primary" onclick="applyFilter()">🔍 筛选</button>
-                <button class="btn btn-secondary" onclick="resetFilter()">🔄 重置</button>
-                <button class="btn btn-outline" onclick="exportCSV()">📥 导出CSV</button>
-            </div>
-            <div class="preset-tags">
-                <span style="color:#999;font-size:11px;line-height:24px;margin-right:6px;">快捷筛选:</span>
-                <span class="preset-tag" onclick="setPreset('newtoday')">🆕 今日新增</span>
-                <span class="preset-tag" onclick="setPreset('blackhorse')">🎯 黑马 (7天涨>500, 粉丝<5000)</span>
-                <span class="preset-tag" onclick="setPreset('rising')">📈 快速上升 (7天涨率>10%, 粉丝>1000)</span>
-                <span class="preset-tag" onclick="setPreset('falling')">📉 掉粉 (>100)</span>
-                <span class="preset-tag" onclick="setPreset('newcomer')">🌱 新人 (粉丝<1000, 有涨粉)</span>
-                <span class="preset-tag" onclick="setPreset('bigv')">⭐ 大V (粉丝>10万, 有舰队)</span>
-                <span class="preset-tag" onclick="setPreset('streamer')">📺 主播 (有直播+舰队)</span>
-            </div>
-        </div>
+<div class="container" id="appContainer">
+  <div id="errorBox" class="error-box" style="display:none"></div>
+  <div class="panel">
+    <div class="filters">
+      <div><label for="fltSearch">搜索名称 / UID</label><input id="fltSearch" placeholder="例如：唱歌 或 349313843" autocomplete="off"></div>
+      <div><label for="fltTier">UP 层级</label><select id="fltTier"><option value="">全部层级</option><option value="T">T</option><option value="H">H</option><option value="N">N</option></select></div>
+      <div><label for="fltMinFans">最低粉丝</label><input id="fltMinFans" type="number" min="0" placeholder="0"></div>
+      <div><label for="fltMaxFans">最高粉丝</label><input id="fltMaxFans" type="number" min="0" placeholder="不限"></div>
+      <div><label for="fltHasFans">粉丝统计</label><select id="fltHasFans"><option value="">全部</option><option value="1">仅已有统计</option></select></div>
+      <div><label for="fltDashboard">原面板</label><select id="fltDashboard"><option value="">全部UP</option><option value="1">仅原69,850名单</option></select></div>
+      <div><label for="fltNew">入库日期</label><select id="fltNew"><option value="">全部</option><option value="1">今天新发现</option></select></div>
+      <div class="actions"><button class="btn btn-primary" onclick="applyFilter()">筛选</button><button class="btn btn-secondary" onclick="resetFilter()">重置</button><button class="btn btn-outline" onclick="exportCSV()">导出本页CSV</button></div>
     </div>
-
-    <!-- 表格 -->
-    <div class="table-container">
-        <div class="table-header">
-            <h3>📋 UP主排行</h3>
-            <div class="result-info" id="resultInfo">加载中...</div>
-        </div>
-        <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th onclick="changeSort('follower_change')" title="基于选定时间跨度的涨粉数量">📈 涨粉 <span class="sort-icon" id="sort-follower_change">▼</span></th>
-                        <th onclick="changeSort('name')">UP主 <span class="sort-icon" id="sort-name"></span></th>
-                        <th onclick="changeSort('fans')">当前粉丝 <span class="sort-icon" id="sort-fans"></span></th>
-                        <th onclick="changeSort('change_rate')">涨粉率 <span class="sort-icon" id="sort-change_rate"></span></th>
-                        <th onclick="changeSort('guard_captain')">舰长 <span class="sort-icon" id="sort-guard_captain"></span></th>
-                        <th onclick="changeSort('guard_commander')">提督 <span class="sort-icon" id="sort-guard_commander"></span></th>
-                        <th onclick="changeSort('guard_governor')">总督 <span class="sort-icon" id="sort-guard_governor"></span></th>
-                        <th onclick="changeSort('guard_total')">舰队总数 <span class="sort-icon" id="sort-guard_total"></span></th>
-                        <th onclick="changeSort('guard_max_accompany')">最长陪伴 <span class="sort-icon" id="sort-guard_max_accompany"></span></th>
-                        <th onclick="changeSort('appear_count')">出现次数 <span class="sort-icon" id="sort-appear_count"></span></th>
-                    </tr>
-                </thead>
-                <tbody id="tableBody">
-                    <tr><td colspan="10" style="text-align:center;padding:40px;">⏳ 加载中...</td></tr>
-                </tbody>
-            </table>
-        </div>
-        <div class="pagination" id="pagination"></div>
-    </div>
+    <div class="footnote">当前为全量 UP 池实时分页查询。粉丝、舰长等字段按各来源最新数据展示；没有粉丝统计的 UP 仍保留在名单中。</div>
+  </div>
+  <div class="table-container">
+    <div class="table-header"><h3>UP主列表</h3><div class="result-info" id="resultInfo">加载中...</div></div>
+    <div class="table-wrapper"><table>
+      <thead><tr>
+        <th>UID</th><th onclick="setSort('name')">UP主 ↕</th><th onclick="setSort('fans')">当前粉丝 ↕</th><th>7天涨粉</th><th>7天涨粉率</th>
+        <th onclick="setSort('guard_total')">舰队 ↕</th><th>舰长</th><th>提督</th><th>总督</th><th>直播</th><th onclick="setSort('first_day')">发现日期 ↕</th><th>层级</th>
+      </tr></thead>
+      <tbody id="tableBody"><tr><td colspan="12" class="empty">加载中...</td></tr></tbody>
+    </table></div>
+    <div class="pagination" id="pagination"></div>
+  </div>
 </div>
-
-<!-- 初始加载画面 -->
-<div class="loading-screen" id="loadingScreen">
-    <div class="spinner"></div>
-    <div id="loadMsg">正在加载UP主数据...</div>
-    <div style="font-size:12px;margin-top:8px;opacity:0.6;">数据来源: 本地同步 · CloudStudio 部署</div>
-</div>
-
-<!-- UP主详情弹窗 -->
-<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
-    <div class="modal" onclick="event.stopPropagation()">
-        <button class="close-btn" onclick="closeModal()">&times;</button>
-        <h2 id="modalTitle"></h2>
-        <div class="up-stats" id="modalStats"></div>
-        <div class="chart-container" id="chartContainer">
-            <canvas id="historyChart"></canvas>
-        </div>
-    </div>
-</div>
-
+<div class="loading-screen" id="loadingScreen"><div class="spinner"></div><div id="loadMsg">正在连接全量UP数据库...</div></div>
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)"><div class="modal" onclick="event.stopPropagation()"><button class="close-btn" onclick="closeModal()">&times;</button><h2 id="modalTitle"></h2><div class="up-stats" id="modalStats"></div><div class="chart-container" id="chartContainer"></div></div></div>
 <script>
-// ===== 全局数据 =====
-let ALL_DATA = [];
-let META = {};
-let currentPage = 1;
-let currentSort = 'follower_change';
-let currentSortDir = 'desc';
-let historyChart = null;
-const PAGE_SIZE = 50;
-
-// 日期视图状态
-let currentBaseDate = null;  // null 表示最新日期
-let currentDateMode = 'relative'; // 'relative' | 'snapshot'
-
-function getTodayStr() {
-    return (META.generated_at || new Date().toISOString()).substring(0, 10);
+const API_BASE = (location.protocol === 'http:' && location.hostname === '1.15.53.78') ? '' : 'https://1.15.53.78.nip.io';
+const PAGE_SIZE=50;
+let currentPage=1,currentSort='fans',currentSortDir='desc',currentRows=[],historyChart=null,requestSeq=0;
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n||0).toLocaleString('zh-CN');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path){
+  const r=await fetch(API_BASE+path,{cache:'no-store'});
+  const d=await r.json().catch(()=>({error:'返回数据无法解析'}));
+  if(!r.ok||d.error)throw new Error(d.error||('HTTP '+r.status));
+  return d;
 }
-
-// ===== 预设条件 =====
-const PRESETS = {
-    newtoday: { days_span: 1, only_new: true, label: '今日新增' },
-    blackhorse: { days_span: 7, min_change: 500, max_fans: 5000, label: '黑马UP' },
-    rising: { days_span: 7, min_fans: 1000, min_change: 1, label: '快速上升' },
-    falling: { days_span: 7, max_change: -100, label: '掉粉预警' },
-    newcomer: { days_span: 7, max_fans: 1000, min_change: 1, label: '新人UP' },
-    bigv: { days_span: 7, min_fans: 100000, min_guard_total: 1, label: '大V舰队' },
-    streamer: { days_span: 7, has_live: 'yes', min_guard_total: 1, label: '主播' },
-};
-
-// ===== IndexedDB 版本化缓存（同版本数据秒开，仅数据更新当天需全量下载） =====
-const IDB_NAME = 'bili_dash', IDB_STORE = 'cache';
-function idbOpen() {
-    return new Promise((res, rej) => {
-        const r = indexedDB.open(IDB_NAME, 1);
-        r.onupgradeneeded = () => r.result.createObjectStore(IDB_STORE);
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-    });
+function showError(e){$('errorBox').style.display='block';$('errorBox').textContent='加载失败：'+e.message+'。请检查网络后重试。';}
+async function loadStats(){
+  try{
+    const d=await api('/api/stats');
+    $('statTotal').textContent=fmt(d.total);$('statFans').textContent=fmt(d.with_fans);$('statDashboard').textContent=fmt(d.dashboard_count);$('statLatest').textContent=d.latest_day||'—';
+    $('dataTime').textContent='数据库更新于 '+d.generated_at.replace('T',' ');
+  }catch(e){showError(e)}
 }
-function idbGet(key) {
-    return idbOpen().then(db => new Promise((res, rej) => {
-        const t = db.transaction(IDB_STORE).objectStore(IDB_STORE).get(key);
-        t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error);
-    })).catch(() => null);
+function params(){
+  const p=new URLSearchParams({page:currentPage,size:PAGE_SIZE,sort:currentSort,order:currentSortDir});
+  const map={q:'fltSearch',tier:'fltTier',min_fans:'fltMinFans',max_fans:'fltMaxFans',has_fans:'fltHasFans',dashboard:'fltDashboard',is_new:'fltNew'};
+  for(const [key,id] of Object.entries(map)){const v=$(id).value.trim();if(v)p.set(key,v)}
+  return p;
 }
-function idbPut(key, val) {
-    return idbOpen().then(db => new Promise((res, rej) => {
-        const t = db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).put(val, key);
-        t.onsuccess = () => res(); t.onerror = () => rej(t.error);
-    })).catch(() => {});
+async function loadData(){
+  const seq=++requestSeq;$('errorBox').style.display='none';$('resultInfo').textContent='查询中...';
+  try{
+    const d=await api('/api/ups?'+params());if(seq!==requestSeq)return;
+    currentRows=d.items||[];renderTable(currentRows);renderPagination(d);updateSortIcons();
+    $('resultInfo').textContent=`共 ${fmt(d.total)} 条 · 第 ${fmt(d.page)} / ${fmt(Math.max(1,Math.ceil(d.total/PAGE_SIZE)))} 页 · 数据库 ${d.generated_at.replace('T',' ')}`;
+  }catch(e){if(seq!==requestSeq)return;showError(e);$('tableBody').innerHTML='<tr><td colspan="12" class="empty">查询失败，请调整条件或重试</td></tr>';}
 }
-
-// ===== v2 紧凑格式解码: snap=[起始索引,结束索引,粉丝数组,缺口偏移?] + 全局 snap_dates → 还原 snapshots =====
-function decodeUpList(data) {
-    const sd = data.snap_dates;
-    const list = data.up_list || [];
-    if (!sd) return list; // 旧格式直接返回
-    for (const u of list) {
-        const s = u.snap;
-        delete u.snap;
-        if (!s || !s.length) { u.snapshots = []; continue; }
-        const a = s[0], b = s[1], fans = s[2];
-        const snaps = [];
-        if (s.length > 3) {
-            const gset = new Set(s[3]);
-            for (let o = 0, k = 0; o <= b - a; o++) {
-                if (!gset.has(o)) snaps.push({ date: sd[a + o], fans: fans[k++] });
-            }
-        } else {
-            for (let o = a; o <= b; o++) snaps.push({ date: sd[o], fans: fans[o - a] });
-        }
-        u.snapshots = snaps;
-    }
-    return list;
+function renderTable(rows){
+  if(!rows.length){$('tableBody').innerHTML='<tr><td colspan="12" class="empty">没有匹配的UP主</td></tr>';return}
+  $('tableBody').innerHTML=rows.map(u=>{
+    const ch=(u.changes||{})['7'];const change=ch?ch.change:null;const rate=ch?ch.rate:null;
+    const cls=change>0?'gain-positive':change<0?'gain-negative':'gain-zero';const prefix=change>0?'+':'';
+    const live=u.has_live_room?`<a class="badge badge-live" href="https://live.bilibili.com/${u.room_id}" target="_blank" rel="noopener">直播</a>`:'<span class="muted">—</span>';
+    return `<tr><td>${u.uid}</td><td><a class="up-name" href="https://space.bilibili.com/${u.uid}" target="_blank" rel="noopener">${esc(u.name)||'未命名'}</a>${u.is_dashboard?'<span class="badge badge-db">原面板</span>':''}${u.is_new?'<span class="badge">新</span>':''}</td><td>${fmt(u.fans)}${u.fans_day?`<span class="badge">${esc(u.fans_day)}</span>`:''}</td><td class="${cls}">${change===null?'—':prefix+fmt(change)}</td><td class="${cls}">${rate===null?'—':prefix+rate+'%'}</td><td>${u.guard_total?fmt(u.guard_total):'—'}</td><td>${u.guard_captain?fmt(u.guard_captain):'—'}</td><td>${u.guard_commander?fmt(u.guard_commander):'—'}</td><td>${u.guard_governor?fmt(u.guard_governor):'—'}</td><td>${live}</td><td>${esc(u.first_day)||'—'}</td><td>${esc(u.tier)}</td></tr>`;
+  }).join('');
 }
-
-// ===== JSON 加载：优先 7MB gzip 包，浏览器原生流式解压；旧浏览器回退 JSON =====
-async function fetchJSON(url) {
-    if (typeof DecompressionStream === 'function') {
-        try {
-            const gzipUrl = url.includes('?') ? url.replace('?', '.gz?') : url + '.gz';
-            const r = await fetch(gzipUrl);
-            if (r.ok) {
-                const stream = r.body.pipeThrough(new DecompressionStream('gzip'));
-                return await new Response(stream).json();
-            }
-        } catch (e) { /* 解压失败时回退未压缩文件 */ }
-    }
-    const r = await fetch(url);
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return await r.json();
+function renderPagination(d){
+  const pages=Math.max(1,Math.ceil(d.total/PAGE_SIZE));currentPage=d.page;
+  const nums=[...new Set([1,d.page-1,d.page,d.page+1,pages])].filter(n=>n>=1&&n<=pages).sort((a,b)=>a-b);
+  $('pagination').innerHTML=`<button onclick="goPage(1)" ${currentPage===1?'disabled':''}>首页</button><button onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>上一页</button>`+
+    nums.map((n,i)=>`${i&&n-nums[i-1]>1?'<span class="muted">…</span>':''}<button onclick="goPage(${n})" style="${n===currentPage?'background:#6c5ce7;color:#fff;border-color:#6c5ce7':''}">${fmt(n)}</button>`).join('')+
+    `<button onclick="goPage(${currentPage+1})" ${currentPage>=pages?'disabled':''}>下一页</button><button onclick="goPage(${pages})" ${currentPage>=pages?'disabled':''}>末页</button><span class="muted">跳至</span><input id="jumpPage" type="number" min="1" max="${pages}" value="${currentPage}" onkeydown="if(event.key==='Enter')goPage(parseInt(this.value)||1)"><button onclick="goPage(parseInt($('jumpPage').value)||1)">前往</button>`;
 }
-
-// ===== 加载完成 =====
-function finishLoad(fromCache) {
-    ALL_DATA = META.up_list || [];
-    document.getElementById('loadingScreen').style.display = 'none';
-    document.getElementById('appContainer').style.display = 'block';
-    currentBaseDate = getTodayStr();
-    document.getElementById('fltBaseDate').value = currentBaseDate;
-    document.getElementById('fltDateMode').value = currentDateMode;
-    updateViewLabel();
-    updateStats();
-    fetchData();
-    document.getElementById('dataTime').textContent =
-        '数据同步时间: ' + (META.generated_at || '-').substring(0, 16) +
-        (fromCache ? ' | 本地缓存秒开' : ' | CloudStudio 部署');
+function updateSortIcons(){document.querySelectorAll('th').forEach(th=>{if(th.textContent.includes(currentSort==='fans'?'当前粉丝':currentSort==='name'?'UP主':currentSort==='first_day'?'发现日期':currentSort==='guard_total'?'舰队':'__none__'))th.style.color='#6c5ce7'})}
+function setSort(key){if(currentSort===key)currentSortDir=currentSortDir==='desc'?'asc':'desc';else{currentSort=key;currentSortDir=key==='name'?'asc':'desc'}currentPage=1;loadData()}
+function goPage(page){currentPage=Math.max(1,page);loadData();window.scrollTo({top:0,behavior:'smooth'})}
+function applyFilter(){currentPage=1;loadData()}
+function resetFilter(){document.querySelectorAll('.filters input,.filters select').forEach(el=>el.value='');currentPage=1;currentSort='fans';currentSortDir='desc';loadData()}
+function exportCSV(){
+  const header=['UID','名称','当前粉丝','统计日期','7天涨粉','7天涨粉率','舰队','舰长','提督','总督','直播间','发现日期','层级'];
+  const lines=[header.join(',')].concat(currentRows.map(u=>{const c=(u.changes||{})['7']||{};return [u.uid,u.name,u.fans,u.fans_day,c.change??'',c.rate??'',u.guard_total,u.guard_captain,u.guard_commander,u.guard_governor,u.room_id||'',u.first_day,u.tier].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')}));
+  const url=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='bili_up_page_'+currentPage+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-
-// ===== 加载数据: meta 探针 → IndexedDB 秒开 / 版本化全量下载 =====
-(async function initLoad() {
-    const loadMsg = document.getElementById('loadMsg');
-    const setMsg = t => { if (loadMsg) loadMsg.textContent = t; };
-    try {
-        // 1. 极小的 meta 探针（<1KB），拿到后立即渲染统计面板
-        let meta = null;
-        try {
-            const r = await fetch('meta.json?t=' + Date.now(), { cache: 'no-store' });
-            if (r.ok) meta = await r.json();
-        } catch (e) { /* 无 meta 时回退旧加载方式 */ }
-        if (meta) {
-            META = meta;
-            updateStats(); // 先渲染壳页统计卡（C）
-        }
-
-        // 2. 版本比对 → 命中 IndexedDB 缓存则零下载秒开
-        if (meta) {
-            const cached = await idbGet('data_decoded_v3');
-            if (cached && cached.version === meta.generated_at) {
-                setMsg('正在从本地缓存恢复数据...');
-                const data = JSON.parse(cached.text);
-                META = data;
-                finishLoad(true); // B: 秒开
-                return;
-            }
-        }
-
-        // 3. 全量下载（URL 带版本号，浏览器可长效缓存）
-        setMsg(meta ? ('正在并行下载 8 个压缩分片 v' + (meta.generated_at || '') + '...') : '正在加载UP主数据...');
-        const version = meta ? '?v=' + encodeURIComponent(meta.generated_at) : '?t=' + new Date().toISOString().split('T')[0];
-        let data;
-        try {
-            const shards = await Promise.all(Array.from({length: 8}, (_, i) => fetchJSON('data_' + i + '.json' + version)));
-            data = Object.assign({}, shards[0], meta || {}, {
-                up_list: shards.flatMap(s => s.up_list || []),
-            });
-        } catch (e) {
-            data = await fetchJSON('data.json' + version);
-        }
-        setMsg('正在解析数据...');
-        data.up_list = decodeUpList(data);
-        META = data;
-        idbPut('data_decoded_v3', { version: data.generated_at, text: JSON.stringify(data) }); // 缓存解码后的数据
-        finishLoad(false);
-    } catch (e) {
-        document.getElementById('loadingScreen').innerHTML =
-            '<div style="font-size:40px;margin-bottom:12px;">❌</div>数据加载失败<br><span style="font-size:12px;opacity:0.6;">' +
-            e.message + '</span>';
-    }
-})();
-
-// ===== 统计面板 =====
-function updateStats() {
-    document.getElementById('statPersonal').textContent = META.total || 0;
-    document.getElementById('statNew').textContent = META.new_today || 0;
-    document.getElementById('statGuard').textContent = META.with_guard || 0;
-    document.getElementById('statLive').textContent = META.with_live || 0;
-    document.getElementById('statHistory').textContent = META.with_history || 0;
+async function showDetail(uid){
+  $('modalTitle').textContent='加载中...';$('modalStats').innerHTML='';$('chartContainer').innerHTML='<div class="empty">正在读取粉丝历史...</div>';$('modalOverlay').classList.add('active');
+  try{
+    const u=await api('/api/up/'+encodeURIComponent(uid));const c=(u.changes||{})['7']||{};
+    $('modalTitle').innerHTML=`<a href="https://space.bilibili.com/${u.uid}" target="_blank" rel="noopener">${esc(u.name)||'未命名'}</a> <span class="badge badge-db">UID ${u.uid}</span>`;
+    $('modalStats').innerHTML=[['当前粉丝',fmt(u.fans)],['7天涨粉',(c.change>0?'+':'')+fmt(c.change||0)],['7天涨粉率',(c.rate>0?'+':'')+(c.rate||0)+'%'],['舰队',fmt(u.guard_total)],['历史快照',fmt((u.snapshots||[]).length)],['发现日期',u.first_day||'—']].map(([label,value])=>`<div class="stat-card"><div class="stat-value">${value}</div><div class="stat-label">${label}</div></div>`).join('');
+    if(historyChart){historyChart.destroy();historyChart=null}
+    if(!(u.snapshots||[]).length){$('chartContainer').innerHTML='<div class="empty">暂无粉丝历史数据</div>';return}
+    $('chartContainer').innerHTML='<canvas id="historyChart"></canvas>';
+    historyChart=new Chart($('historyChart'),{type:'line',data:{labels:u.snapshots.map(s=>s.date),datasets:[{label:'粉丝数',data:u.snapshots.map(s=>s.fans),borderColor:'#6c5ce7',backgroundColor:'rgba(108,92,231,.08)',fill:true,tension:.3,pointRadius:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{usePointStyle:true}}},scales:{x:{ticks:{maxTicksLimit:15},grid:{display:false}},y:{ticks:{callback:v=>fmt(v)},grid:{color:'#f0f0f0'}}}}});
+  }catch(e){$('chartContainer').innerHTML='<div class="empty">详情加载失败：'+esc(e.message)+'</div>'}
 }
-
-// ===== 排序 =====
-function changeSort(field) {
-    if (currentSort === field) {
-        currentSortDir = currentSortDir === 'desc' ? 'asc' : 'desc';
-    } else {
-        currentSort = field;
-        currentSortDir = 'desc';
-    }
-    currentPage = 1;
-    updateSortIcons();
-    fetchData();
-}
-
-function updateSortIcons() {
-    const fields = ['follower_change','name','fans','change_rate','guard_captain',
-        'guard_commander','guard_governor','guard_total','guard_max_accompany','appear_count'];
-    fields.forEach(f => {
-        const el = document.getElementById('sort-' + f);
-        if (el) el.textContent = currentSort === f ? (currentSortDir === 'desc' ? '▼' : '▲') : '';
-    });
-}
-
-// ===== 筛选逻辑 =====
-function applyFilter() {
-    currentPage = 1;
-    fetchData();
-}
-
-function resetFilter(silent) {
-    ['fltMinChange','fltMaxChange','fltMinFans','fltMaxFans',
-     'fltMinCaptain','fltMaxCaptain','fltMinCommander','fltMaxCommander',
-     'fltMinGovernor','fltMaxGovernor','fltMinGuardTotal','fltMaxGuardTotal',
-     'fltSearch'].forEach(id => document.getElementById(id).value = '');
-    document.getElementById('fltDaysSpan').value = '7';
-    document.getElementById('fltHasLive').value = '';
-    currentBaseDate = getTodayStr();
-    currentDateMode = 'relative';
-    document.getElementById('fltBaseDate').value = currentBaseDate;
-    document.getElementById('fltDateMode').value = currentDateMode;
-    updateViewLabel();
-    document.querySelectorAll('.preset-tag').forEach(t => t.classList.remove('active'));
-    window._presetOnlyNew = false;
-    currentPage = 1;
-    if (!silent) fetchData();
-}
-
-function setPreset(name) {
-    resetFilter(true);
-    window._presetOnlyNew = false;
-    const p = PRESETS[name];
-    if (p.days_span) document.getElementById('fltDaysSpan').value = p.days_span;
-    if (p.only_new) window._presetOnlyNew = true;
-    if (p.min_change) document.getElementById('fltMinChange').value = p.min_change;
-    if (p.max_change !== undefined && p.max_change !== '') document.getElementById('fltMaxChange').value = p.max_change;
-    if (p.min_fans) document.getElementById('fltMinFans').value = p.min_fans;
-    if (p.max_fans) document.getElementById('fltMaxFans').value = p.max_fans;
-    if (p.min_guard_total) document.getElementById('fltMinGuardTotal').value = p.min_guard_total;
-    if (p.has_live) document.getElementById('fltHasLive').value = p.has_live;
-    document.querySelectorAll('.preset-tag').forEach(t => t.classList.remove('active'));
-    event.target.classList.add('active');
-    applyFilter();
-}
-
-function setDays(n, ev) {
-    document.getElementById('fltDaysSpan').value = n;
-    document.querySelectorAll('.days-quick .preset-tag').forEach(t => t.classList.remove('active'));
-    if (ev && ev.target) ev.target.classList.add('active');
-    applyFilter();
-}
-
-function clearDaysActive() {
-    document.querySelectorAll('.days-quick .preset-tag').forEach(t => t.classList.remove('active'));
-}
-
-function onBaseDateChange() {
-    const v = document.getElementById('fltBaseDate').value;
-    currentBaseDate = v || getTodayStr();
-    // 自动切换到历史当日模式，用户可再切回相对涨粉
-    if (v && v !== getTodayStr()) {
-        // 保持当前模式，但刷新视图
-    }
-    updateViewLabel();
-    applyFilter();
-}
-
-function onDateModeChange() {
-    currentDateMode = document.getElementById('fltDateMode').value;
-    updateViewLabel();
-    applyFilter();
-}
-
-function updateViewLabel() {
-    const info = document.getElementById('resultInfo');
-    const today = getTodayStr();
-    const base = currentBaseDate || today;
-    const modeText = currentDateMode === 'snapshot' ? '历史当日' : '相对涨粉';
-    if (info) {
-        info.setAttribute('title', `当前视图: ${base} · ${modeText}`);
-    }
-    // 动态调整表头
-    const fansTh = document.querySelector('th[onclick="changeSort(\'fans\')"]');
-    if (fansTh) {
-        fansTh.innerHTML = (base === today ? '当前粉丝 ' : '当日粉丝 ') + '<span class="sort-icon" id="sort-fans"></span>';
-    }
-    const changeTh = document.querySelector('th[onclick="changeSort(\'follower_change\')"]');
-    if (changeTh) {
-        changeTh.innerHTML = (currentDateMode === 'snapshot' ? '📅 日涨跌 ' : '📈 涨粉 ') + '<span class="sort-icon" id="sort-follower_change">▼</span>';
-    }
-}
-
-function getFilters() {
-    const daysSpan = parseInt(document.getElementById('fltDaysSpan').value) || 7;
-    const f = {
-        daysSpan: daysSpan,
-        onlyNew: window._presetOnlyNew || false,
-        minChange: pInt('fltMinChange'),
-        maxChange: pInt('fltMaxChange'),
-        minFans: pInt('fltMinFans'),
-        maxFans: pInt('fltMaxFans'),
-        minCaptain: pInt('fltMinCaptain'),
-        maxCaptain: pInt('fltMaxCaptain'),
-        minCommander: pInt('fltMinCommander'),
-        maxCommander: pInt('fltMaxCommander'),
-        minGovernor: pInt('fltMinGovernor'),
-        maxGovernor: pInt('fltMaxGovernor'),
-        minGuardTotal: pInt('fltMinGuardTotal'),
-        maxGuardTotal: pInt('fltMaxGuardTotal'),
-        hasLive: document.getElementById('fltHasLive').value,
-        search: (document.getElementById('fltSearch').value || '').trim().toLowerCase(),
-        baseDate: currentBaseDate || getTodayStr(),
-        dateMode: currentDateMode,
-    };
-    return f;
-}
-
-function pInt(id) {
-    const v = document.getElementById(id).value;
-    if (v === '' || v === null || v === undefined) return null;
-    const n = parseInt(v);
-    return isNaN(n) ? null : n;
-}
-
-// 从历史快照实时计算指定天数的涨粉（预计算未覆盖时回退使用）
-function computeChangeFromSnapshots(up, daysAgo) {
-    return computeChangeFromSnapshotsByDate(up, null, daysAgo);
-}
-
-// 获取指定日期或之前最近一条快照
-function getSnapshotAt(up, dateStr) {
-    const snaps = up.snapshots || [];
-    if (!snaps.length || !dateStr) return null;
-    for (let i = snaps.length - 1; i >= 0; i--) {
-        if (snaps[i].date <= dateStr) return snaps[i];
-    }
-    return snaps[0];
-}
-
-// 获取指定日期之前最近一条快照（严格小于）
-function getSnapshotBefore(up, dateStr) {
-    const snaps = up.snapshots || [];
-    if (!snaps.length || !dateStr) return null;
-    for (let i = snaps.length - 1; i >= 0; i--) {
-        if (snaps[i].date < dateStr) return snaps[i];
-    }
-    return null;
-}
-
-// 基于基准日期计算涨粉（daysAgo 优先级高于 baseDate）
-function computeChangeFromSnapshotsByDate(up, baseDate, daysAgo) {
-    const snaps = up.snapshots || [];
-    if (snaps.length === 0 || !up.fans) return null;
-
-    const todayStr = getTodayStr();
-    let targetStr;
-    if (daysAgo !== undefined && daysAgo !== null) {
-        const genDate = todayStr ? new Date(todayStr) : new Date();
-        const target = new Date(genDate);
-        target.setDate(target.getDate() - daysAgo);
-        targetStr = target.toISOString().split('T')[0];
-    } else if (baseDate) {
-        targetStr = baseDate;
-    } else {
-        targetStr = todayStr;
-    }
-
-    const snap = getSnapshotAt(up, targetStr);
-    if (!snap || snap.fans === 0) return null;
-
-    const change = up.fans - snap.fans;
-    const rate = Math.round(change / snap.fans * 10000) / 100;
-    return { fans: snap.fans, change: change, rate: rate, date: snap.date };
-}
-
-// 计算历史当日数据：返回指定日期的粉丝数、相对前一天的变化
-function computeSnapshotDay(up, dateStr) {
-    const snap = getSnapshotAt(up, dateStr);
-    if (!snap) return null;
-    const prev = getSnapshotBefore(up, dateStr);
-    const change = prev ? (snap.fans - prev.fans) : 0;
-    const rate = prev && prev.fans ? (Math.round(change / prev.fans * 10000) / 100) : 0;
-    return {
-        fans: snap.fans,
-        change: change,
-        rate: rate,
-        date: snap.date,
-        prev_date: prev ? prev.date : null,
-        prev_fans: prev ? prev.fans : null
-    };
-}
-
-// 日期差（base -> today 的天数）
-function daysBetween(start, end) {
-    const a = new Date(start), b = new Date(end);
-    return Math.round((b - a) / (1000 * 60 * 60 * 24));
-}
-
-// ===== 数据过滤与排序 =====
-function fetchData() {
-    const f = getFilters();
-    const ds = f.daysSpan.toString();
-
-    // 过滤
-    let rows = [];
-    for (const up of ALL_DATA) {
-        // 搜索
-        if (f.search) {
-            if (!up.name.toLowerCase().includes(f.search) &&
-                !up.uid.includes(f.search)) continue;
-        }
-
-        // 今日新增
-        if (f.onlyNew && !up.is_new) continue;
-
-        // 直播间
-        if (f.hasLive === 'yes' && !up.has_live_room) continue;
-
-        // 舰队过滤
-        if (f.minCaptain !== null && up.guard_captain < f.minCaptain) continue;
-        if (f.maxCaptain !== null && up.guard_captain > f.maxCaptain) continue;
-        if (f.minCommander !== null && up.guard_commander < f.minCommander) continue;
-        if (f.maxCommander !== null && up.guard_commander > f.maxCommander) continue;
-        if (f.minGovernor !== null && up.guard_governor < f.minGovernor) continue;
-        if (f.maxGovernor !== null && up.guard_governor > f.maxGovernor) continue;
-        if (f.minGuardTotal !== null && up.guard_total < f.minGuardTotal) continue;
-        if (f.maxGuardTotal !== null && up.guard_total > f.maxGuardTotal) continue;
-
-        // 按日期/模式计算粉丝与涨粉
-        const todayStr = getTodayStr();
-        let ch, displayFans;
-        if (f.dateMode === 'snapshot') {
-            // 历史当日模式：显示基准日期的粉丝和日涨跌
-            ch = computeSnapshotDay(up, f.baseDate);
-            displayFans = ch ? ch.fans : up.fans;
-        } else {
-            // 相对涨粉模式：从基准日期到今日
-            if (f.baseDate && f.baseDate !== todayStr) {
-                ch = computeChangeFromSnapshotsByDate(up, f.baseDate, null);
-                displayFans = up.fans;
-            } else {
-                ch = (up.changes || {})[ds];
-                if (!ch) ch = computeChangeFromSnapshots(up, f.daysSpan);
-                displayFans = up.fans;
-            }
-        }
-
-        if (!ch) continue; // 无历史数据时跳过，保证“每一天显示不同数据”只显示有数据的UP主
-
-        const chg = ch.change;
-        const rate = ch.rate;
-        const histFans = ch.fans;
-
-        // 粉丝范围（按当前显示的粉丝数过滤）
-        if (f.minFans !== null && displayFans < f.minFans) continue;
-        if (f.maxFans !== null && displayFans > f.maxFans) continue;
-
-        // 涨粉过滤
-        if (f.minChange !== null && chg < f.minChange) continue;
-        if (f.maxChange !== null && chg > f.maxChange) continue;
-
-        rows.push({
-            uid: up.uid,
-            name: up.name,
-            fans: displayFans,
-            live_fans: up.fans,
-            sign: up.sign || '',
-            room_id: up.room_id,
-            has_live_room: up.has_live_room,
-            guard_total: up.guard_total,
-            guard_captain: up.guard_captain,
-            guard_commander: up.guard_commander,
-            guard_governor: up.guard_governor,
-            guard_max_accompany: up.guard_max_accompany,
-            appear_count: up.appear_count,
-            has_history: up.has_history,
-            is_new: up.is_new || false,
-            follower_change: chg,
-            change_rate: rate,
-            hist_fans: histFans,
-            snapshots: up.snapshots || [],
-            base_date: f.baseDate,
-            date_mode: f.dateMode,
-        });
-    }
-
-    // 排序
-    rows.sort((a, b) => {
-        let va, vb;
-        switch (currentSort) {
-            case 'follower_change': va = a.follower_change; vb = b.follower_change; break;
-            case 'name': va = a.name; vb = b.name; return currentSortDir === 'desc'
-                ? vb.localeCompare(va, 'zh') : va.localeCompare(vb, 'zh');
-            case 'fans': va = a.fans; vb = b.fans; break;
-            case 'change_rate': va = a.change_rate; vb = b.change_rate; break;
-            case 'guard_captain': va = a.guard_captain; vb = b.guard_captain; break;
-            case 'guard_commander': va = a.guard_commander; vb = b.guard_commander; break;
-            case 'guard_governor': va = a.guard_governor; vb = b.guard_governor; break;
-            case 'guard_total': va = a.guard_total; vb = b.guard_total; break;
-            case 'guard_max_accompany': va = a.guard_max_accompany; vb = b.guard_max_accompany; break;
-            case 'appear_count': va = a.appear_count; vb = b.appear_count; break;
-            default: va = a.follower_change; vb = b.follower_change;
-        }
-        return currentSortDir === 'desc' ? vb - va : va - vb;
-    });
-
-    // 分页
-    const total = rows.length;
-    const start = (currentPage - 1) * PAGE_SIZE;
-    const pageRows = rows.slice(start, start + PAGE_SIZE);
-
-    renderTable(pageRows);
-    updatePagination(total);
-    updateSortIcons();
-    const viewLabel = f.dateMode === 'snapshot'
-        ? `📅 历史当日: ${f.baseDate}`
-        : (f.baseDate && f.baseDate !== getTodayStr() ? `📈 ${f.baseDate} → ${getTodayStr()} 相对涨粉` : `📈 相对涨粉`);
-    document.getElementById('resultInfo').textContent =
-        '共 ' + total + ' 条 | ' + viewLabel + ' | 数据: ' + (META.generated_at || '-').substring(0, 10);
-}
-
-// ===== 表格渲染 =====
-function renderTable(rows) {
-    const tbody = document.getElementById('tableBody');
-    if (!rows || rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" class="empty-state"><div class="icon">📭</div>无匹配数据，调整筛选条件试试</td></tr>';
-        return;
-    }
-    tbody.innerHTML = rows.map(row => {
-        const gClass = row.follower_change > 0 ? 'gain-positive' : (row.follower_change < 0 ? 'gain-negative' : 'gain-zero');
-        const gPrefix = row.follower_change > 0 ? '+' : '';
-        const hasHist = row.has_history && row.hist_fans > 0;
-        const liveBadge = row.has_live_room
-            ? '<span class="badge badge-live" title="直播间: ' + row.room_id + '">📺直播</span>'
-            : '';
-        const guardInfo = row.guard_total > 0
-            ? '舰队' + row.guard_total + ' | 舰长' + row.guard_captain : '无舰队';
-        const isSnapshotMode = row.date_mode === 'snapshot';
-        const fansTooltip = isSnapshotMode
-            ? `基准日期: ${row.base_date}\n当日粉丝: ${fmtNum(row.fans)}\n最新粉丝: ${fmtNum(row.live_fans || row.fans)}`
-            : `最新粉丝: ${fmtNum(row.live_fans || row.fans)}`;
-        const rateTooltip = isSnapshotMode && row.hist_fans
-            ? `相对 ${row.base_date} 前一条有数据日期的变化`
-            : `相对 ${row.base_date || 'N天前'} 的涨粉率`;
-        return '<tr>' +
-            '<td><span class="' + gClass + '" title="' + rateTooltip + '">' + gPrefix + fmtNum(row.follower_change) + '</span>' +
-            (row.is_new ? ' <span class="badge badge-new" style="background:#ffeaa7;color:#d68910;">🆕</span>' : '') + '</td>' +
-            '<td>' +
-                '<a class="name-link" onclick="showDetail(\'' + row.uid + '\')">' +
-                escHtml(row.name) + '</a> ' + liveBadge +
-                '<br><span style="font-size:10px;color:#999;">' + (row.sign || '').substring(0, 30) + '</span>' +
-            '</td>' +
-            '<td><span class="follower-num tooltip-cell" title="' + fansTooltip + '">' + fmtNum(row.fans) +
-            '<span class="tooltip-text" style="max-width:220px;">' + fansTooltip.replace(/\\n/g, '<br>') + '</span></span></td>' +
-            '<td><span title="' + rateTooltip + '">' + (hasHist ? (gPrefix + row.change_rate + '%') : '<span style="color:#ccc">N/A</span>') + '</span></td>' +
-            '<td>' + fmtNum(row.guard_captain) + '</td>' +
-            '<td>' + fmtNum(row.guard_commander) + '</td>' +
-            '<td>' + fmtNum(row.guard_governor) + '</td>' +
-            '<td><span class="tooltip-cell">' + fmtNum(row.guard_total) +
-            '<span class="tooltip-text">' + guardInfo + '</span></span></td>' +
-            '<td>' + (row.guard_max_accompany || '-') + '天</td>' +
-            '<td>' + row.appear_count + '</td>' +
-            '</tr>';
-    }).join('');
-}
-
-function updatePagination(total) {
-    const totalPages = Math.ceil(total / PAGE_SIZE) || 1;
-    const div = document.getElementById('pagination');
-    if (totalPages <= 1) {
-        div.innerHTML = '<span style="font-size:11px;color:#999;">共 ' + total + ' 条</span>';
-        return;
-    }
-    let html = '';
-    html += '<button onclick="goPage(1)" ' + (currentPage<=1?'disabled':'') + '>首页</button>';
-    html += '<button onclick="goPage('+(currentPage-1)+')" '+(currentPage<=1?'disabled':'') + '>上一页</button>';
-    const start = Math.max(1, currentPage - 2);
-    const end = Math.min(totalPages, currentPage + 2);
-    for (let i=start; i<=end; i++) {
-        html += '<button onclick="goPage('+i+')" style="' +
-            (i===currentPage?'background:#6c5ce7;color:white;border-color:#6c5ce7;':'') + '">'+i+'</button>';
-    }
-    html += '<button onclick="goPage('+(currentPage+1)+')" '+(currentPage>=totalPages?'disabled':'')+'>下一页</button>';
-    html += '<button onclick="goPage('+totalPages+')" '+(currentPage>=totalPages?'disabled':'')+'>末页</button>';
-    div.innerHTML = html;
-}
-
-function goPage(p) { currentPage = p; fetchData(); window.scrollTo(0, 400); }
-
-// ===== UP主详情弹窗：首屏不带全量历史，打开时才拉取对应分片 =====
-const HISTORY_CACHE = new Map();
-async function showDetail(uid) {
-    const up = ALL_DATA.find(u => u.uid === uid);
-    if (!up) return;
-
-    document.getElementById('modalTitle').innerHTML =
-        '<a href="https://space.bilibili.com/' + uid + '" target="_blank" style="color:#6c5ce7;">' +
-        escHtml(up.name || uid) + '</a>';
-
-    document.getElementById('modalStats').innerHTML =
-        '<div class="stat-card"><div class="stat-value">'+fmtNum(up.fans)+'</div><div class="stat-label">当前粉丝</div></div>' +
-        '<div class="stat-card"><div class="stat-value">'+fmtNum(up.guard_total)+'</div><div class="stat-label">舰队总数</div></div>' +
-        '<div class="stat-card"><div class="stat-value">'+fmtNum(up.guard_captain)+'</div><div class="stat-label">舰长</div></div>' +
-        '<div class="stat-card"><div class="stat-value">—</div><div class="stat-label">历史快照</div></div>';
-
-    document.getElementById('modalOverlay').classList.add('active');
-    renderHistoryChart(up);
-
-    try {
-        const shardNo = Number(uid) % 8;
-        let shard = HISTORY_CACHE.get(shardNo);
-        if (!shard) {
-            shard = await fetchJSON('history_' + shardNo + '.json?v=' + encodeURIComponent(META.generated_at || ''));
-            HISTORY_CACHE.set(shardNo, shard);
-        }
-        const packed = (shard.up_list || []).find(x => String(x.uid) === String(uid));
-        if (!packed) throw new Error('暂无完整历史');
-        up.snapshots = decodeUpList({snap_dates: shard.snap_dates, up_list: [packed]})[0].snapshots || [];
-        document.getElementById('modalStats').lastElementChild.querySelector('.stat-value').textContent = up.snapshots.length;
-        renderHistoryChart(up);
-    } catch (e) {
-        if (document.getElementById('modalOverlay').classList.contains('active')) {
-            document.getElementById('chartContainer').innerHTML = '<div style="text-align:center;padding-top:100px;color:#ccc;">历史数据加载失败，可关闭后重试</div>';
-        }
-    }
-}
-
-function renderHistoryChart(up) {
-    const snaps = up.snapshots || [];
-    setTimeout(() => {
-        if (historyChart) historyChart.destroy();
-        const container = document.getElementById('chartContainer');
-        container.innerHTML = '<canvas id="historyChart"></canvas>';
-        const ctx = document.getElementById('historyChart').getContext('2d');
-        if (!snaps.length) {
-            container.innerHTML = '<div style="text-align:center;padding-top:100px;color:#ccc;">暂无历史数据</div>';
-            return;
-        }
-        if (snaps.length > 0) {
-            historyChart = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: snaps.map(s => s.date),
-                    datasets: [{
-                        label: '粉丝数',
-                        data: snaps.map(s => s.fans),
-                        borderColor: '#6c5ce7',
-                        backgroundColor: 'rgba(108,92,231,0.08)',
-                        fill: true, tension: 0.3, pointRadius: 2,
-                    }]
-                },
-                options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { legend: { labels: { usePointStyle: true } } },
-                    scales: {
-                        x: { ticks: { maxTicksLimit: 20 }, grid: { display: false } },
-                        y: { ticks: { callback: v => fmtNum(v) }, grid: { color: '#f0f0f0' } }
-                    }
-                }
-            });
-        } else {
-            container.innerHTML = '<div style="text-align:center;padding-top:100px;color:#ccc;">暂无历史数据</div>';
-        }
-    }, 150);
-}
-
-function closeModal(e) {
-    if (e && e.target !== document.getElementById('modalOverlay')) return;
-    document.getElementById('modalOverlay').classList.remove('active');
-}
-
-// ===== CSV 导出 =====
-function exportCSV() {
-    const f = getFilters();
-    const ds = f.daysSpan.toString();
-    let rows = [];
-    for (const up of ALL_DATA) {
-        if (f.minFans !== null && up.fans < f.minFans) continue;
-        if (f.maxFans !== null && up.fans > f.maxFans) continue;
-        if (f.hasLive === 'yes' && !up.has_live_room) continue;
-        let ch = (up.changes || {})[ds];
-        if (!ch) ch = computeChangeFromSnapshots(up, f.daysSpan);
-
-        rows.push([
-            up.uid, up.name, up.fans,
-            ch ? ch.change : 0, ch ? ch.rate : 0,
-            up.guard_total, up.guard_captain, up.guard_commander, up.guard_governor,
-            up.guard_max_accompany, up.has_live_room ? '是' : '否', up.appear_count
-        ]);
-    }
-    const header = ['UID','名称','粉丝','涨粉','涨粉率%','舰队总数','舰长','提督','总督','最长陪伴天','有直播','出现次数'];
-    const csv = [header.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob(['\uFEFF' + csv], {type: 'text/csv;charset=utf-8'});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'bili_up_' + new Date().toISOString().substring(0,10) + '.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-}
-
-// ===== 工具函数 =====
-function fmtNum(n) {
-    if (n === null || n === undefined) return '-';
-    if (Math.abs(n) >= 100000000) return (n/100000000).toFixed(2) + '亿';
-    if (Math.abs(n) >= 10000) return (n/10000).toFixed(2) + '万';
-    return n.toLocaleString();
-}
-function escHtml(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function closeModal(e){if(e&&e.target!==$('modalOverlay'))return;$('modalOverlay').classList.remove('active');if(historyChart){historyChart.destroy();historyChart=null}}
+$('tableBody').addEventListener('click',e=>{const a=e.target.closest('.up-name');if(a)showDetail(a.textContent.trim()?a.closest('tr').cells[0].textContent:'')});
+$('fltSearch').addEventListener('keydown',e=>{if(e.key==='Enter')applyFilter()});
+document.querySelectorAll('.filters input,.filters select').forEach(el=>el.addEventListener('change',()=>{currentPage=1;loadData()}));
+(async()=>{await loadStats();await loadData();$('loadingScreen').style.display='none'})();
 </script>
 </body>
 </html>
