@@ -13,7 +13,7 @@
 <div class="header">
   <div><h1>B站UP主数据看板</h1><div class="sub">全量数据库分页 · 不再下载整包数据 · <span id="dataTime">连接中</span></div></div>
   <div class="stats">
-    <div class="stat-item"><div class="stat-value" id="statTotal">—</div><div class="stat-label">个人UP主</div></div>
+    <div class="stat-item"><div class="stat-value" id="statTotal">—</div><div class="stat-label">UP主账号</div></div>
     <div class="stat-item"><div class="stat-value" id="statFans">—</div><div class="stat-label">已有粉丝统计</div></div>
     <div class="stat-item"><div class="stat-value" id="statDashboard">—</div><div class="stat-label">原面板UP</div></div>
     <div class="stat-item"><div class="stat-value" id="statLatest">—</div><div class="stat-label">粉丝最新日期</div></div>
@@ -32,7 +32,7 @@
       <div><label for="fltNew">入库日期</label><select id="fltNew"><option value="">全部</option><option value="1">今天新发现</option></select></div>
       <div class="actions"><button class="btn btn-primary" onclick="applyFilter()">筛选</button><button class="btn btn-secondary" onclick="resetFilter()">重置</button><button class="btn btn-outline" onclick="exportCSV()">导出本页CSV</button></div>
     </div>
-    <div class="footnote">当前为全量 UP 池实时分页查询。粉丝、舰长等字段按各来源最新数据展示；没有粉丝统计的 UP 仍保留在名单中。</div>
+    <div class="footnote">当前为全量采集池实时分页查询，包含机构号等账号，尚未逐一核验官方/个人身份。粉丝、舰长等字段按各来源最新数据展示；没有粉丝统计的 UP 仍保留在名单中。</div>
   </div>
   <div class="table-container">
     <div class="table-header"><h3>UP主列表</h3><div class="result-info" id="resultInfo">加载中...</div></div>
@@ -89,7 +89,7 @@ function renderTable(rows){
     const ch=(u.changes||{})['7'];const change=ch?ch.change:null;const rate=ch?ch.rate:null;
     const cls=change>0?'gain-positive':change<0?'gain-negative':'gain-zero';const prefix=change>0?'+':'';
     const live=u.has_live_room?`<a class="badge badge-live" href="https://live.bilibili.com/${u.room_id}" target="_blank" rel="noopener">直播</a>`:'<span class="muted">—</span>';
-    return `<tr><td>${u.uid}</td><td><a class="up-name" href="https://space.bilibili.com/${u.uid}" target="_blank" rel="noopener">${esc(u.name)||'未命名'}</a>${u.is_dashboard?'<span class="badge badge-db">原面板</span>':''}${u.is_new?'<span class="badge">新</span>':''}</td><td>${fmt(u.fans)}${u.fans_day?`<span class="badge">${esc(u.fans_day)}</span>`:''}</td><td class="${cls}">${change===null?'—':prefix+fmt(change)}</td><td class="${cls}">${rate===null?'—':prefix+rate+'%'}</td><td>${u.guard_total?fmt(u.guard_total):'—'}</td><td>${u.guard_captain?fmt(u.guard_captain):'—'}</td><td>${u.guard_commander?fmt(u.guard_commander):'—'}</td><td>${u.guard_governor?fmt(u.guard_governor):'—'}</td><td>${live}</td><td>${esc(u.first_day)||'—'}</td><td>${esc(u.tier)}</td></tr>`;
+    return `<tr><td><a href="https://space.bilibili.com/${u.uid}" target="_blank" rel="noopener">${u.uid}</a></td><td><a class="up-name" href="javascript:void(0)">${esc(u.name)||'未命名'}</a>${u.is_dashboard?'<span class="badge badge-db">原面板</span>':''}${u.is_new?'<span class="badge">新</span>':''}</td><td>${fmt(u.fans)}${u.fans_day?`<span class="badge">${esc(u.fans_day)}</span>`:''}</td><td class="${cls}">${change===null?'—':prefix+fmt(change)}</td><td class="${cls}">${rate===null?'—':prefix+rate+'%'}</td><td>${u.guard_total?fmt(u.guard_total):'—'}</td><td>${u.guard_captain?fmt(u.guard_captain):'—'}</td><td>${u.guard_commander?fmt(u.guard_commander):'—'}</td><td>${u.guard_governor?fmt(u.guard_governor):'—'}</td><td>${live}</td><td>${esc(u.first_day)||'—'}</td><td>${esc(u.tier)}</td></tr>`;
   }).join('');
 }
 function renderPagination(d){
