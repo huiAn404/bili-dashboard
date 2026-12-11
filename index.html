@@ -505,9 +505,17 @@ function finishLoad(fromCache) {
         }
 
         // 3. 全量下载（URL 带版本号，浏览器可长效缓存）
-        setMsg(meta ? ('正在下载压缩数据包 v' + (meta.generated_at || '') + '（约 7MB）...') : '正在加载UP主数据...');
-        const url = 'data.json' + (meta ? '?v=' + encodeURIComponent(meta.generated_at) : '?t=' + new Date().toISOString().split('T')[0]);
-        const data = await fetchJSON(url);
+        setMsg(meta ? ('正在并行下载 8 个压缩分片 v' + (meta.generated_at || '') + '...') : '正在加载UP主数据...');
+        const version = meta ? '?v=' + encodeURIComponent(meta.generated_at) : '?t=' + new Date().toISOString().split('T')[0];
+        let data;
+        try {
+            const shards = await Promise.all(Array.from({length: 8}, (_, i) => fetchJSON('data_' + i + '.json' + version)));
+            data = Object.assign({}, shards[0], meta || {}, {
+                up_list: shards.flatMap(s => s.up_list || []),
+            });
+        } catch (e) {
+            data = await fetchJSON('data.json' + version);
+        }
         setMsg('正在解析数据...');
         data.up_list = decodeUpList(data);
         META = data;
