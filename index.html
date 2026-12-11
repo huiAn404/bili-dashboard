@@ -443,6 +443,23 @@ function decodeUpList(data) {
     return list;
 }
 
+// ===== JSON 加载：优先 7MB gzip 包，浏览器原生流式解压；旧浏览器回退 JSON =====
+async function fetchJSON(url) {
+    if (typeof DecompressionStream === 'function') {
+        try {
+            const gzipUrl = url.includes('?') ? url.replace('?', '.gz?') : url + '.gz';
+            const r = await fetch(gzipUrl);
+            if (r.ok) {
+                const stream = r.body.pipeThrough(new DecompressionStream('gzip'));
+                return await new Response(stream).json();
+            }
+        } catch (e) { /* 解压失败时回退未压缩文件 */ }
+    }
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+}
+
 // ===== 加载完成 =====
 function finishLoad(fromCache) {
     ALL_DATA = META.up_list || [];
@@ -477,11 +494,10 @@ function finishLoad(fromCache) {
 
         // 2. 版本比对 → 命中 IndexedDB 缓存则零下载秒开
         if (meta) {
-            const cached = await idbGet('data');
+            const cached = await idbGet('data_decoded_v3');
             if (cached && cached.version === meta.generated_at) {
                 setMsg('正在从本地缓存恢复数据...');
                 const data = JSON.parse(cached.text);
-                data.up_list = decodeUpList(data);
                 META = data;
                 finishLoad(true); // B: 秒开
                 return;
@@ -489,16 +505,13 @@ function finishLoad(fromCache) {
         }
 
         // 3. 全量下载（URL 带版本号，浏览器可长效缓存）
-        setMsg(meta ? ('正在下载数据包 v' + (meta.generated_at || '') + '（约 30MB）...') : '正在加载UP主数据...');
+        setMsg(meta ? ('正在下载压缩数据包 v' + (meta.generated_at || '') + '（约 7MB）...') : '正在加载UP主数据...');
         const url = 'data.json' + (meta ? '?v=' + encodeURIComponent(meta.generated_at) : '?t=' + new Date().toISOString().split('T')[0]);
-        const r = await fetch(url);
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const text = await r.text();
+        const data = await fetchJSON(url);
         setMsg('正在解析数据...');
-        const data = JSON.parse(text);
         data.up_list = decodeUpList(data);
         META = data;
-        idbPut('data', { version: data.generated_at, text: text }); // B: 异步写入缓存
+        idbPut('data_decoded_v3', { version: data.generated_at, text: JSON.stringify(data) }); // 缓存解码后的数据
         finishLoad(false);
     } catch (e) {
         document.getElementById('loadingScreen').innerHTML =
@@ -923,8 +936,9 @@ function updatePagination(total) {
 
 function goPage(p) { currentPage = p; fetchData(); window.scrollTo(0, 400); }
 
-// ===== UP主详情弹窗 =====
-function showDetail(uid) {
+// ===== UP主详情弹窗：首屏不带全量历史，打开时才拉取对应分片 =====
+const HISTORY_CACHE = new Map();
+async function showDetail(uid) {
     const up = ALL_DATA.find(u => u.uid === uid);
     if (!up) return;
 
@@ -936,18 +950,41 @@ function showDetail(uid) {
         '<div class="stat-card"><div class="stat-value">'+fmtNum(up.fans)+'</div><div class="stat-label">当前粉丝</div></div>' +
         '<div class="stat-card"><div class="stat-value">'+fmtNum(up.guard_total)+'</div><div class="stat-label">舰队总数</div></div>' +
         '<div class="stat-card"><div class="stat-value">'+fmtNum(up.guard_captain)+'</div><div class="stat-label">舰长</div></div>' +
-        '<div class="stat-card"><div class="stat-value">'+(up.snapshots?up.snapshots.length:0)+'</div><div class="stat-label">历史快照</div></div>';
+        '<div class="stat-card"><div class="stat-value">—</div><div class="stat-label">历史快照</div></div>';
 
     document.getElementById('modalOverlay').classList.add('active');
+    renderHistoryChart(up);
 
-    // 渲染图表
+    try {
+        const shardNo = Number(uid) % 8;
+        let shard = HISTORY_CACHE.get(shardNo);
+        if (!shard) {
+            shard = await fetchJSON('history_' + shardNo + '.json?v=' + encodeURIComponent(META.generated_at || ''));
+            HISTORY_CACHE.set(shardNo, shard);
+        }
+        const packed = (shard.up_list || []).find(x => String(x.uid) === String(uid));
+        if (!packed) throw new Error('暂无完整历史');
+        up.snapshots = decodeUpList({snap_dates: shard.snap_dates, up_list: [packed]})[0].snapshots || [];
+        document.getElementById('modalStats').lastElementChild.querySelector('.stat-value').textContent = up.snapshots.length;
+        renderHistoryChart(up);
+    } catch (e) {
+        if (document.getElementById('modalOverlay').classList.contains('active')) {
+            document.getElementById('chartContainer').innerHTML = '<div style="text-align:center;padding-top:100px;color:#ccc;">历史数据加载失败，可关闭后重试</div>';
+        }
+    }
+}
+
+function renderHistoryChart(up) {
+    const snaps = up.snapshots || [];
     setTimeout(() => {
         if (historyChart) historyChart.destroy();
         const container = document.getElementById('chartContainer');
         container.innerHTML = '<canvas id="historyChart"></canvas>';
         const ctx = document.getElementById('historyChart').getContext('2d');
-
-        const snaps = up.snapshots || [];
+        if (!snaps.length) {
+            container.innerHTML = '<div style="text-align:center;padding-top:100px;color:#ccc;">暂无历史数据</div>';
+            return;
+        }
         if (snaps.length > 0) {
             historyChart = new Chart(ctx, {
                 type: 'line',
